@@ -1,5 +1,6 @@
 import csv
 import sys
+import argparse
 import statistics
 from typing import List, Dict
 
@@ -20,24 +21,40 @@ def numeric_columns(rows: List[Dict]) -> List[str]:
     return cols
 
 
-def summary(rows: List[Dict]) -> None:
+def summary(rows: List[Dict], output: str = None) -> None:
     if not rows:
         print("No data.")
         return
-    print(f"Rows: {len(rows)}")
-    cols = list(rows[0].keys())
-    print(f"Columns ({len(cols)}): {', '.join(cols)}")
     num_cols = numeric_columns(rows)
-    if num_cols:
-        print("\nNumeric columns:")
-        for col in num_cols:
-            vals = [float(r[col]) for r in rows if r[col]]
-            print(f"  {col}: min={min(vals):.2f}, max={max(vals):.2f}, mean={statistics.mean(vals):.2f}")
+    stats = []
+    for col in num_cols:
+        vals = [float(r[col]) for r in rows if r[col]]
+        stats.append({
+            "column": col,
+            "min": min(vals),
+            "max": max(vals),
+            "mean": round(statistics.mean(vals), 4),
+            "stdev": round(statistics.stdev(vals), 4) if len(vals) > 1 else 0,
+        })
+    print(f"Rows: {len(rows)} | Numeric columns: {len(num_cols)}")
+    for s in stats:
+        print(f"  {s['column']}: min={s['min']:.2f}, max={s['max']:.2f}, mean={s['mean']:.2f}")
+    if output:
+        with open(output, "w", newline='') as f:
+            w = csv.DictWriter(f, fieldnames=["column","min","max","mean","stdev"])
+            w.writeheader()
+            w.writerows(stats)
+        print(f"Stats written to {output}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Analyze CSV files")
+    parser.add_argument("file", help="Input CSV file")
+    parser.add_argument("--output", "-o", help="Export stats to CSV")
+    args = parser.parse_args()
+    data = load_csv(args.file)
+    summary(data, args.output)
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2:
-        print("Usage: analyzer.py <file.csv>")
-        sys.exit(1)
-    data = load_csv(sys.argv[1])
-    summary(data)
+    main()
