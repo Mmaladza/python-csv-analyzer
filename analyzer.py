@@ -21,6 +21,15 @@ def numeric_columns(rows: List[Dict]) -> List[str]:
     return cols
 
 
+def missing_report(rows: List[Dict]) -> Dict[str, int]:
+    counts = {col: 0 for col in rows[0].keys()}
+    for row in rows:
+        for col, val in row.items():
+            if not val or val.strip() == "":
+                counts[col] += 1
+    return {col: cnt for col, cnt in counts.items() if cnt > 0}
+
+
 def summary(rows: List[Dict], output: str = None) -> None:
     if not rows:
         print("No data.")
@@ -34,11 +43,16 @@ def summary(rows: List[Dict], output: str = None) -> None:
             "min": min(vals),
             "max": max(vals),
             "mean": round(statistics.mean(vals), 4),
-            "stdev": round(statistics.stdev(vals), 4) if len(vals) > 1 else 0,
+            "stdev": round(statistics.stdev(vals), 4) if len(vals) > 1 else 0.0,
         })
     print(f"Rows: {len(rows)} | Numeric columns: {len(num_cols)}")
     for s in stats:
-        print(f"  {s['column']}: min={s['min']:.2f}, max={s['max']:.2f}, mean={s['mean']:.2f}")
+        print(f"  {s['column']}: min={s['min']:.2f}, max={s['max']:.2f}, mean={s['mean']:.2f}, stdev={s['stdev']:.2f}")
+    missing = missing_report(rows)
+    if missing:
+        print("\nMissing values:")
+        for col, cnt in missing.items():
+            print(f"  {col}: {cnt} ({100*cnt/len(rows):.1f}%)")
     if output:
         with open(output, "w", newline='') as f:
             w = csv.DictWriter(f, fieldnames=["column","min","max","mean","stdev"])
